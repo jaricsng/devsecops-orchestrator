@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 import orchestrator.cli as cli
@@ -158,6 +159,41 @@ def test_sbom_missing_syft_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(cli, "run_syft", boom)
     result = runner.invoke(cli.app, ["sbom", ".", "-o", str(tmp_path)])
     assert result.exit_code == 2
+
+
+# --- plugin loader ---------------------------------------------------------
+
+
+class _FakeEP:
+    def __init__(self, name: str, register: object) -> None:
+        self.name = name
+        self._register = register
+
+    def load(self) -> object:
+        return self._register
+
+
+def test_load_plugins_registers_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    def register(target_app: typer.Typer) -> None:
+        @target_app.command(name="from-plugin")
+        def _cmd() -> None:  # pragma: no cover - not invoked here
+            typer.echo("hi")
+
+    monkeypatch.setattr(cli, "entry_points", lambda group: [_FakeEP("demo", register)])
+    fresh = typer.Typer()
+    loaded = cli.load_plugins(fresh)
+    assert loaded == ["demo"]
+    result = runner.invoke(fresh, ["--help"])
+    assert "from-plugin" in result.output
+
+
+def test_load_plugins_skips_broken_plugin(monkeypatch: pytest.MonkeyPatch) -> None:
+    def bad(target_app: typer.Typer) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(cli, "entry_points", lambda group: [_FakeEP("broken", bad)])
+    loaded = cli.load_plugins(typer.Typer())
+    assert loaded == []  # failure is swallowed, core stays usable
 
 
 # policy-check is covered in test_policy_cli.py (it is a real gate as of Phase 3).

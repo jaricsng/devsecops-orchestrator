@@ -81,6 +81,26 @@ Generates a CycloneDX SBOM with syft.
 orchestrator sbom . -o ./reports     # writes sbom.cyclonedx.json + sbom.md
 ```
 
+## Plugins
+
+The core tool is provider-agnostic; optional plugins add subcommands via the
+`orchestrator.plugins` entry-point group. Installing one alongside the core makes
+its command appear automatically.
+
+### `orchestrator-cloud-aws` → `cloud-check`
+
+```bash
+pip install orchestrator-cloud-aws
+orchestrator cloud-check --region us-east-1 --fail-on high
+orchestrator cloud-check -o ./reports     # also write cloud-report.md
+```
+
+Compares live AWS configuration against the policy baseline and flags **drift**
+(public S3 buckets, `*:*` IAM policies), each cross-referenced to the Checkov
+check that guards the same thing on the IaC side. Exits non-zero on drift at or
+above `--fail-on`. Needs read-only AWS credentials at runtime; no credentials are
+needed to develop or test it (its tests use `moto`).
+
 ## CI integration
 
 Repos scaffolded by repo-forge get a caller workflow that references the reusable

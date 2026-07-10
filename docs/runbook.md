@@ -89,6 +89,24 @@ orchestrator report -i .     # merged scan + SBOM report
 orchestrator policy-check .  # gate: non-zero exit on violation
 ```
 
+## Cloud drift (`cloud-check`, plugin)
+
+Provided by the optional `orchestrator-cloud-aws` plugin (`pip install
+orchestrator-cloud-aws`). It compares live AWS state against the security
+baseline that Checkov enforces on IaC and flags drift — e.g. a bucket that is
+private in Terraform but public in AWS.
+
+```bash
+orchestrator cloud-check --region us-east-1 --fail-on high   # gate on drift
+orchestrator cloud-check -o ./reports                        # write cloud-report.md
+```
+
+- Exits non-zero when drift at/above `--fail-on` (default `medium`) is found.
+- Needs **read-only** AWS credentials at runtime (boto3 chain: OIDC role, instance
+  role, SSO, or static keys). The AWS-managed `SecurityAudit` policy is enough.
+- Checks: `s3-bucket-public` (↔ Checkov `CKV_AWS_53`), `iam-wildcard-policy`
+  (↔ `CKV_AWS_1`). AWS API errors exit `2`.
+
 ## How to add a new scanner
 
 1. Add a module under `src/orchestrator/scanners/` subclassing `Scanner`

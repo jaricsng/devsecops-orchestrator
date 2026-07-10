@@ -1,11 +1,14 @@
 """Typer entrypoint for the devsecops-orchestrator CLI.
 
-``scan`` and ``report`` are live as of Phase 2; ``policy-check`` remains a stub
-until Phase 3.
+Provides ``scan``, ``report``, ``policy-check``, and ``sbom``. Optional plugins
+(e.g. ``orchestrator-cloud-aws``) register additional subcommands at import time
+via the ``orchestrator.plugins`` entry-point group, keeping the core tool
+provider-agnostic.
 """
 
 from __future__ import annotations
 
+from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Annotated
 
@@ -288,6 +291,35 @@ def policy_check(
             f"Policy gate failed (threshold: {fail_on.value}).", fg=typer.colors.RED, err=True
         )
     raise typer.Exit(code=code)
+
+
+PLUGIN_GROUP = "orchestrator.plugins"
+
+
+def load_plugins(target_app: typer.Typer = app) -> list[str]:
+    """Discover and register installed CLI plugins.
+
+    Each entry point in the ``orchestrator.plugins`` group must resolve to a
+    ``register(app)`` callable that adds commands/sub-apps to ``target_app``.
+    A plugin that fails to load is skipped with a warning rather than breaking
+    the whole CLI. Returns the names of successfully loaded plugins.
+    """
+    loaded: list[str] = []
+    for ep in entry_points(group=PLUGIN_GROUP):
+        try:
+            register = ep.load()
+            register(target_app)
+            loaded.append(ep.name)
+        except Exception as exc:  # noqa: BLE001 - a bad plugin must not break core
+            typer.secho(
+                f"Warning: failed to load plugin '{ep.name}': {exc}",
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+    return loaded
+
+
+load_plugins()
 
 
 if __name__ == "__main__":  # pragma: no cover

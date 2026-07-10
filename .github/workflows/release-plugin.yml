@@ -1,0 +1,83 @@
+# Publish the orchestrator-cloud-aws plugin to PyPI on a plugin version tag,
+# using PyPI Trusted Publishing (OIDC) — no API tokens stored.
+#
+# The plugin uses its own tag prefix so its releases never collide with the
+# core's `v*` tags: push `cloud-aws-vX.Y.Z` (e.g. `cloud-aws-v0.1.1`).
+#
+# One-time setup: configure a Trusted Publisher on the *orchestrator-cloud-aws*
+# PyPI project (https://pypi.org/manage/project/orchestrator-cloud-aws/settings/
+# publishing/) with:
+#   owner:       jaricsng
+#   repository:  devsecops-orchestrator
+#   workflow:    release-plugin.yml
+#   environment: pypi
+#
+# Release flow: bump `version` in plugins/orchestrator-cloud-aws/pyproject.toml,
+# commit, then `git tag -a cloud-aws-vX.Y.Z -m ... && git push origin cloud-aws-vX.Y.Z`.
+name: release-plugin
+
+on:
+  push:
+    tags:
+      - "cloud-aws-v*"
+
+permissions:
+  contents: read
+
+env:
+  PLUGIN_DIR: plugins/orchestrator-cloud-aws
+
+jobs:
+  build:
+    name: Build & validate plugin distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Guard — tag must match plugin version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="$(python -c "import tomllib; print(tomllib.load(open('${PLUGIN_DIR}/pyproject.toml','rb'))['project']['version'])")"
+          TAG_VERSION="${TAG#cloud-aws-v}"
+          if [ "$TAG_VERSION" != "$VERSION" ]; then
+            echo "::error::tag '${TAG}' (-> '${TAG_VERSION}') does not match plugin version '${VERSION}'"
+            exit 1
+          fi
+          echo "Releasing orchestrator-cloud-aws ${VERSION}"
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build "${PLUGIN_DIR}" --outdir dist
+          twine check dist/*
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-aws-dist
+          path: dist/
+
+  pypi-publish:
+    name: Publish plugin to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/orchestrator-cloud-aws
+    permissions:
+      id-token: write # required for OIDC trusted publishing
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: cloud-aws-dist
+          path: dist/
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1

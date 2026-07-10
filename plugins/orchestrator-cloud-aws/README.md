@@ -36,6 +36,21 @@ so it can gate a deploy pipeline.
 | `s3-bucket-public` | HIGH | Checkov `CKV_AWS_53` | Buckets public via ACL that the baseline expects to be private |
 | `iam-wildcard-policy` | HIGH | Checkov `CKV_AWS_1` | Customer-managed IAM policies allowing `Action:*` on `Resource:*` |
 
+## Releasing
+
+Published to PyPI via trusted publishing (OIDC, no tokens) on a plugin-scoped
+tag — separate from the core's `v*` tags:
+
+```bash
+# bump `version` in pyproject.toml, commit, then:
+git tag -a cloud-aws-v0.1.1 -m "cloud-aws v0.1.1" && git push origin cloud-aws-v0.1.1
+```
+
+The `.github/workflows/release-plugin.yml` workflow guards that the tag matches
+the plugin version, builds, and publishes. Requires a one-time Trusted Publisher
+on the `orchestrator-cloud-aws` PyPI project (workflow `release-plugin.yml`,
+environment `pypi`).
+
 ## Credentials
 
 `cloud-check` needs **read-only** AWS access at runtime, resolved through the

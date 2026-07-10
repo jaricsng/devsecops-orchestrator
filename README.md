@@ -6,8 +6,9 @@ scaffolded by [repo-forge](https://github.com/jaricsng/repo-forge): repo-forge
 handles repo scaffolding and distribution, this tool handles the
 scanning / policy / reporting logic that runs inside the pipeline.
 
-> **Status:** Phase 3 (Policy-as-Code). `scan`, `report`, and `policy-check` are
-> live; SBOM generation lands in Phase 5. See `CLAUDE.md` for the full build plan.
+> **Status:** Phase 5 (SBOM + Full Integration). `scan`, `report`, `policy-check`,
+> and `sbom` are live, wired into a reusable CI workflow. Phase 4 (cloud
+> cross-reference) is deferred as an optional plugin. See `CLAUDE.md` for the plan.
 
 ## Installation
 
@@ -42,6 +43,9 @@ orchestrator report --input ./reports --format sarif
 # Evaluate policy-as-code and gate the build (non-zero exit on violation).
 orchestrator policy-check .                 # gate at MEDIUM+ (default)
 orchestrator policy-check . --fail-on high  # only HIGH/CRITICAL block
+
+# Generate a CycloneDX SBOM with syft.
+orchestrator sbom . -o ./reports            # sbom.cyclonedx.json + sbom.md
 ```
 
 `scan` runs each wrapped tool as a subprocess and normalizes its output into a
@@ -57,6 +61,7 @@ scanning upload), and `report.json` (canonical machine-readable form that
 | `scan` | Run wrapped security scanners, normalize findings, write reports | ✅ live |
 | `report` | Re-render a saved report as Markdown or SARIF | ✅ live |
 | `policy-check` | OPA + Checkov + gitleaks policy gate (non-zero exit on violation) | ✅ live |
+| `sbom` | Generate a CycloneDX SBOM with syft | ✅ live |
 
 ### Policy-as-code
 

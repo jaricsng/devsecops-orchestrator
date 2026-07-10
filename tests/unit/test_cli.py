@@ -12,8 +12,12 @@ import orchestrator.cli as cli
 from orchestrator import __version__
 from orchestrator.models import Finding, ScanReport, Severity
 from orchestrator.report import write_reports
+from orchestrator.sbom import CYCLONEDX_NAME, SbomError
+from tests.conftest import FIXTURES
 
 runner = CliRunner()
+
+CYCLONEDX = (FIXTURES / "syft" / "cyclonedx.json").read_text(encoding="utf-8")
 
 
 def _sample_report() -> ScanReport:
@@ -123,6 +127,37 @@ def test_report_bad_format_errors(tmp_path: Path) -> None:
     write_reports(_sample_report(), tmp_path)
     result = runner.invoke(cli.app, ["report", "-i", str(tmp_path), "-f", "pdf"])
     assert result.exit_code != 0
+
+
+def test_report_merges_sbom_section(tmp_path: Path) -> None:
+    write_reports(_sample_report(), tmp_path)
+    (tmp_path / CYCLONEDX_NAME).write_text(CYCLONEDX, encoding="utf-8")
+    result = runner.invoke(cli.app, ["report", "-i", str(tmp_path), "-f", "markdown"])
+    assert result.exit_code == 0
+    assert "# Security Scan Report" in result.output
+    assert "## Software Bill of Materials" in result.output
+    assert "typer" in result.output
+
+
+# --- sbom ------------------------------------------------------------------
+
+
+def test_sbom_writes_artifacts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "run_syft", lambda target, **k: CYCLONEDX)
+    result = runner.invoke(cli.app, ["sbom", ".", "-o", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "sbom.cyclonedx.json").exists()
+    assert (tmp_path / "sbom.md").exists()
+    assert "Components: 4" in result.output
+
+
+def test_sbom_missing_syft_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(target: Path, **k: object) -> str:
+        raise SbomError("binary 'syft' not found on PATH")
+
+    monkeypatch.setattr(cli, "run_syft", boom)
+    result = runner.invoke(cli.app, ["sbom", ".", "-o", str(tmp_path)])
+    assert result.exit_code == 2
 
 
 # policy-check is covered in test_policy_cli.py (it is a real gate as of Phase 3).

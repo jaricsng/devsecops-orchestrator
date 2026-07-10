@@ -16,6 +16,14 @@ from orchestrator.models import ScanReport, Severity
 from orchestrator.policy import PolicyStatus, render_policy_markdown, run_policy_check
 from orchestrator.report import render_markdown, render_sarif_json, write_reports
 from orchestrator.report.writer import JSON_NAME, load_report
+from orchestrator.sbom import (
+    CYCLONEDX_NAME,
+    SBOM_MARKDOWN_NAME,
+    SbomError,
+    parse_cyclonedx,
+    render_sbom_markdown,
+    run_syft,
+)
 from orchestrator.scanners import ALL_SCANNERS, run_scanners
 
 app = typer.Typer(
@@ -151,11 +159,61 @@ def report(
     scan_report = load_report(json_path)
     normalized = fmt.strip().lower()
     if normalized == "markdown":
-        typer.echo(render_markdown(scan_report))
+        markdown = render_markdown(scan_report)
+        # Merge an SBOM section into the final report when one is present.
+        sbom_path = input_dir / CYCLONEDX_NAME
+        if sbom_path.exists():
+            sbom = parse_cyclonedx(sbom_path.read_text(encoding="utf-8"), source=scan_report.target)
+            markdown += "\n" + render_sbom_markdown(sbom, as_section=True)
+        typer.echo(markdown)
     elif normalized == "sarif":
         typer.echo(render_sarif_json(scan_report))
     else:
         raise typer.BadParameter("format must be 'markdown' or 'sarif'")
+
+
+@app.command()
+def sbom(
+    target: Annotated[
+        Path,
+        typer.Argument(
+            help="Path to the repository or directory to inventory.",
+            exists=True,
+            file_okay=True,
+            dir_okay=True,
+            resolve_path=True,
+        ),
+    ] = Path("."),
+    output_dir: Annotated[
+        Path,
+        typer.Option(
+            "--output-dir",
+            "-o",
+            help="Directory to write sbom.cyclonedx.json and sbom.md into.",
+        ),
+    ] = Path("."),
+    timeout: Annotated[
+        int,
+        typer.Option("--timeout", "-t", help="syft timeout in seconds.", min=1),
+    ] = 300,
+) -> None:
+    """Generate a CycloneDX SBOM for TARGET using syft."""
+    try:
+        raw = run_syft(target, timeout=timeout)
+    except SbomError as exc:
+        typer.secho(f"SBOM generation failed: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from exc
+
+    sbom_obj = parse_cyclonedx(raw, source=str(target))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    cyclonedx_path = output_dir / CYCLONEDX_NAME
+    markdown_path = output_dir / SBOM_MARKDOWN_NAME
+    cyclonedx_path.write_text(raw, encoding="utf-8")
+    markdown_path.write_text(render_sbom_markdown(sbom_obj), encoding="utf-8")
+
+    typer.echo(f"Components: {sbom_obj.total}")
+    typer.echo(f"Wrote CycloneDX: {cyclonedx_path}")
+    typer.echo(f"Wrote summary: {markdown_path}")
 
 
 _STATUS_MARK = {

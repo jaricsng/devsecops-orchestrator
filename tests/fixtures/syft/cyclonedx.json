@@ -1,0 +1,42 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:1b53a1a4-0000-0000-0000-000000000000",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-07-10T00:00:00Z",
+    "component": { "type": "file", "name": "." }
+  },
+  "components": [
+    {
+      "bom-ref": "pkg:pypi/typer@0.12.0",
+      "type": "library",
+      "name": "typer",
+      "version": "0.12.0",
+      "purl": "pkg:pypi/typer@0.12.0",
+      "licenses": [{ "license": { "id": "MIT" } }]
+    },
+    {
+      "bom-ref": "pkg:pypi/pydantic@2.6.0",
+      "type": "library",
+      "name": "pydantic",
+      "version": "2.6.0",
+      "purl": "pkg:pypi/pydantic@2.6.0",
+      "licenses": [{ "license": { "name": "The MIT License" } }]
+    },
+    {
+      "bom-ref": "pkg:pypi/no-license-pkg@1.0.0",
+      "type": "library",
+      "name": "no-license-pkg",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/no-license-pkg@1.0.0"
+    },
+    {
+      "bom-ref": "expr-pkg",
+      "type": "application",
+      "name": "expr-pkg",
+      "version": "3.1.4",
+      "licenses": [{ "expression": "Apache-2.0 OR MIT" }]
+    }
+  ]
+}

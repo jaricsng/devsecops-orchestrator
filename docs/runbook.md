@@ -7,8 +7,9 @@ Operational guidance for running and extending devsecops-orchestrator.
 | Command | Purpose | Exit behavior |
 | --- | --- | --- |
 | `orchestrator scan <target>` | Run security scanners, write reports | Always 0 (reporting only) |
-| `orchestrator report --input <dir>` | Re-render a saved `report.json` | 0, or 2 if no report found |
+| `orchestrator report --input <dir>` | Re-render a saved `report.json` (merges SBOM if present) | 0, or 2 if no report found |
 | `orchestrator policy-check <target>` | Evaluate policy-as-code, gate the build | **Non-zero on violation** |
+| `orchestrator sbom <target>` | Generate a CycloneDX SBOM with syft | 0, or 2 if syft is missing |
 
 ## Policy-as-code (`policy-check`)
 
@@ -61,6 +62,32 @@ and the other engines still run.
 3. **Fix or justify.** Remediate the finding, or (for policy false positives)
    adjust the policy — see below.
 4. **Re-run locally** before pushing: `orchestrator policy-check .`.
+
+## SBOM generation (`sbom`)
+
+`orchestrator sbom <target>` wraps [syft](https://github.com/anchore/syft) to
+produce a CycloneDX software bill of materials. It writes:
+
+- `sbom.cyclonedx.json` — the full CycloneDX document (for downstream tooling),
+- `sbom.md` — a human-readable component/license summary.
+
+Requires the `syft` binary on PATH; if it is missing the command exits `2`.
+
+`orchestrator report --input <dir>` merges the SBOM summary into the final
+Markdown report when `sbom.cyclonedx.json` is present in the input directory,
+producing a single document with scan findings + bill of materials.
+
+## Full pipeline
+
+The reusable workflow `.github/workflows/orchestrator-ci.yml` (injected by
+repo-forge into scaffolded repos) runs the complete sequence:
+
+```bash
+orchestrator scan .          # findings -> report.{md,sarif,json}
+orchestrator sbom .          # SBOM -> sbom.cyclonedx.json + sbom.md
+orchestrator report -i .     # merged scan + SBOM report
+orchestrator policy-check .  # gate: non-zero exit on violation
+```
 
 ## How to add a new scanner
 

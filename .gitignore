@@ -33,7 +33,12 @@ coverage/
 # OS
 .DS_Store
 
-# Orchestrator outputs
+# Orchestrator generated outputs (scan / report / policy-check / sbom / cloud-check)
 report.md
+report.json
 report.sarif
-*.sbom.json
+report-merged.md
+policy-report.md
+cloud-report.md
+sbom.cyclonedx.json
+sbom.md

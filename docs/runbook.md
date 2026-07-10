@@ -107,6 +107,34 @@ orchestrator cloud-check -o ./reports                        # write cloud-repor
 - Checks: `s3-bucket-public` (↔ Checkov `CKV_AWS_53`), `iam-wildcard-policy`
   (↔ `CKV_AWS_1`). AWS API errors exit `2`.
 
+## How to cut a release
+
+Both packages publish to PyPI via trusted publishing (OIDC) on a version tag —
+no tokens. The workflow guards that the tag matches the package version.
+
+**Core (`devsecops-orchestrator`):**
+
+```bash
+# 1. bump `version` in pyproject.toml; commit via PR and merge to main
+# 2. tag and push:
+git tag -a v0.2.1 -m "v0.2.1" && git push origin v0.2.1
+# -> .github/workflows/release.yml builds and publishes
+```
+
+**Plugin (`orchestrator-cloud-aws`):** uses a distinct tag prefix so it never
+collides with the core's `v*` tags.
+
+```bash
+# 1. bump `version` in plugins/orchestrator-cloud-aws/pyproject.toml; merge
+# 2. tag and push:
+git tag -a cloud-aws-v0.1.1 -m "cloud-aws v0.1.1" && git push origin cloud-aws-v0.1.1
+# -> .github/workflows/release-plugin.yml builds and publishes
+```
+
+Prerequisite (one-time per PyPI project): a Trusted Publisher configured on the
+project's PyPI settings — see the header comments in each release workflow for
+the exact values. PyPI versions are single-use; a re-release always needs a bump.
+
 ## How to add a new scanner
 
 1. Add a module under `src/orchestrator/scanners/` subclassing `Scanner`

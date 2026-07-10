@@ -6,9 +6,12 @@ scaffolded by [repo-forge](https://github.com/jaricsng/repo-forge): repo-forge
 handles repo scaffolding and distribution, this tool handles the
 scanning / policy / reporting logic that runs inside the pipeline.
 
-> **Status:** Phase 5 (SBOM + Full Integration). `scan`, `report`, `policy-check`,
-> and `sbom` are live, wired into a reusable CI workflow. Phase 4 (cloud
-> cross-reference) is deferred as an optional plugin. See `CLAUDE.md` for the plan.
+> **Status:** All roadmap phases complete and published to PyPI.
+> `scan`, `report`, `policy-check`, and `sbom` ship in the core
+> (`devsecops-orchestrator`, **0.2.0**); `cloud-check` ships in the optional AWS
+> plugin (`orchestrator-cloud-aws`, **0.1.0**). See
+> [`docs/architecture.md`](docs/architecture.md) for the design and `CLAUDE.md`
+> for the original build plan.
 
 ## Installation
 
@@ -108,6 +111,14 @@ chain); the plugin's own tests run entirely against `moto`, no account required.
 | `gitleaks` | Hardcoded secrets | binary (see gitleaks releases) |
 | `trivy` | Filesystem vulns, misconfigs, secrets | binary (see trivy releases) |
 
+## Architecture
+
+The core is one cloud-agnostic package that normalizes every tool's output into a
+common Pydantic `Finding` model; scanners and policy engines degrade gracefully
+when a tool is absent; cloud checks live in optional entry-point plugins. See
+[`docs/architecture.md`](docs/architecture.md) for pipeline-flow and component
+diagrams and the key design choices.
+
 ## Development
 
 ```bash
@@ -128,8 +139,26 @@ pre-commit run --all-files  # run every hook
 - **lint** — `ruff`, `black --check`, `mypy`
 - **test** — `pytest` across Python 3.11, 3.12, and 3.13
 - **self-scan** — dogfoods the orchestrator against its own source (bandit +
-  pip-audit) and uploads the SARIF report to GitHub code scanning
+  pip-audit + SBOM) and uploads the SARIF report to GitHub code scanning
 - **policy-gate** — runs `policy-check` against this repo (OPA + Checkov)
+- **cloud-plugin** — lints and tests the `orchestrator-cloud-aws` plugin against
+  `moto` (no real AWS)
+
+### Releases
+
+Both packages publish to PyPI via **trusted publishing (OIDC, no tokens)** on a
+version tag:
+
+| Package | Tag | Workflow |
+| --- | --- | --- |
+| `devsecops-orchestrator` | `vX.Y.Z` (e.g. `v0.2.0`) | `release.yml` |
+| `orchestrator-cloud-aws` | `cloud-aws-vX.Y.Z` (e.g. `cloud-aws-v0.1.1`) | `release-plugin.yml` |
+
+Each workflow guards that the tag matches the package version, builds, and
+publishes. The distinct plugin tag prefix keeps the two release streams
+independent. `orchestrator-ci.yml` is a **reusable** workflow that repo-forge
+injects into scaffolded repos to run the full scan → sbom → report → policy-check
+sequence.
 
 ## Branch protection
 

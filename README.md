@@ -62,6 +62,7 @@ scanning upload), and `report.json` (canonical machine-readable form that
 | `report` | Re-render a saved report as Markdown or SARIF | ✅ live |
 | `policy-check` | OPA + Checkov + gitleaks policy gate (non-zero exit on violation) | ✅ live |
 | `sbom` | Generate a CycloneDX SBOM with syft | ✅ live |
+| `cloud-check` | Live AWS drift vs. policy baseline (plugin) | ✅ via plugin |
 
 ### Policy-as-code
 
@@ -78,6 +79,24 @@ build on violations. See [`docs/runbook.md`](docs/runbook.md) for full details.
 Requires the `opa` binary and `pip install devsecops-orchestrator[policy]`
 (Checkov). A missing engine degrades its policies to non-blocking ERROR rather
 than aborting the gate.
+
+### Plugins
+
+The core tool is provider-agnostic. Optional plugins register extra subcommands
+via the `orchestrator.plugins` entry-point group — install one alongside the core
+and its command appears automatically.
+
+| Plugin | Adds | Detects |
+| --- | --- | --- |
+| [`orchestrator-cloud-aws`](plugins/orchestrator-cloud-aws) | `cloud-check` | Live AWS drift — resources that diverge from the IaC/policy baseline (public S3 buckets, `*:*` IAM policies), cross-referenced to the matching Checkov checks |
+
+```bash
+pip install devsecops-orchestrator orchestrator-cloud-aws
+orchestrator cloud-check --region us-east-1 --fail-on high
+```
+
+Needs read-only AWS credentials at runtime (resolved via the standard boto3
+chain); the plugin's own tests run entirely against `moto`, no account required.
 
 ### Wrapped scanners
 

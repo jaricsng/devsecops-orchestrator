@@ -65,8 +65,8 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/orchestrator"]
-# Ship the bundled Rego policies alongside the Python modules.
-artifacts = ["src/orchestrator/policy/rego/*.rego"]
+# Ship the bundled Rego policies and the PEP 561 typing marker.
+artifacts = ["src/orchestrator/policy/rego/*.rego", "src/orchestrator/py.typed"]
 
 [tool.ruff]
 line-length = 100

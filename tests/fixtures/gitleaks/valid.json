@@ -1,0 +1,16 @@
+[
+  {
+    "RuleID": "generic-api-key",
+    "Description": "Detected a Generic API Key, potentially exposing access to a service.",
+    "File": "config/settings.py",
+    "StartLine": 12,
+    "Secret": "AKIAIOSFODNN7EXAMPLE"
+  },
+  {
+    "RuleID": "aws-access-token",
+    "Description": "Detected an AWS Access Token.",
+    "File": "deploy/env.sh",
+    "StartLine": 3,
+    "Secret": "AKIAABCDEFGHIJKLMNOP"
+  }
+]

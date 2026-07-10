@@ -38,6 +38,13 @@ Documentation = "https://github.com/jaricsng/devsecops-orchestrator/tree/main/do
 orchestrator = "orchestrator.cli:app"
 
 [project.optional-dependencies]
+# Python-native scanners installable via pip. Binary tools (gitleaks, trivy)
+# are provided by the CI environment / developer machine, not pip.
+scanners = [
+    "bandit>=1.7",
+    "pip-audit>=2.7",
+    "semgrep>=1.60",
+]
 test = [
     "pytest>=8.0",
     "pytest-cov>=5.0",

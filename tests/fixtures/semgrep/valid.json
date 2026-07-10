@@ -1,0 +1,26 @@
+{
+  "errors": [],
+  "results": [
+    {
+      "check_id": "python.lang.security.audit.dangerous-subprocess-use.dangerous-subprocess-use",
+      "path": "app.py",
+      "start": { "line": 42, "col": 5 },
+      "end": { "line": 42, "col": 40 },
+      "extra": {
+        "message": "Detected subprocess function 'call' with shell=True.",
+        "severity": "ERROR",
+        "metadata": { "cwe": ["CWE-78"] }
+      }
+    },
+    {
+      "check_id": "python.lang.best-practice.unspecified-open-encoding",
+      "path": "util.py",
+      "start": { "line": 10, "col": 9 },
+      "end": { "line": 10, "col": 30 },
+      "extra": {
+        "message": "Missing 'encoding' argument to open().",
+        "severity": "WARNING"
+      }
+    }
+  ]
+}

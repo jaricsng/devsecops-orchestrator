@@ -1,0 +1,15 @@
+# gitleaks configuration for devsecops-orchestrator.
+#
+# We dogfood gitleaks in pre-commit and in our own self-scan, so we must exempt
+# the test fixtures: they deliberately contain fake/sample secrets used to
+# exercise the scanner parsers. Everything else uses the default rule set.
+title = "devsecops-orchestrator"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures contain intentional sample secrets for parser tests."
+paths = [
+  '''tests/fixtures/.*''',
+]

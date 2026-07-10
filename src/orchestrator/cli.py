@@ -1,8 +1,7 @@
 """Typer entrypoint for the devsecops-orchestrator CLI.
 
-Phase 1 wires up the command surface with stubbed subcommands so the pipeline
-integration points exist before real scanning/policy/report logic lands in later
-phases. Each subcommand accepts its eventual arguments but only reports intent.
+``scan`` and ``report`` are live as of Phase 2; ``policy-check`` remains a stub
+until Phase 3.
 """
 
 from __future__ import annotations
@@ -13,6 +12,10 @@ from typing import Annotated
 import typer
 
 from orchestrator import __version__
+from orchestrator.models import ScanReport
+from orchestrator.report import render_markdown, render_sarif_json, write_reports
+from orchestrator.report.writer import JSON_NAME, load_report
+from orchestrator.scanners import ALL_SCANNERS, run_scanners
 
 app = typer.Typer(
     name="orchestrator",
@@ -20,6 +23,8 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+
+_SCANNER_NAMES = [cls.name for cls in ALL_SCANNERS]
 
 
 def _version_callback(value: bool) -> None:
@@ -44,6 +49,33 @@ def main(
     """devsecops-orchestrator command-line interface."""
 
 
+def _selected_scanners(select: list[str] | None) -> tuple[type, ...]:
+    """Resolve a ``--select`` list into scanner classes, erroring on unknown names."""
+    if not select:
+        return ALL_SCANNERS
+    wanted = {name.strip().lower() for name in select}
+    unknown = wanted - set(_SCANNER_NAMES)
+    if unknown:
+        raise typer.BadParameter(
+            f"unknown scanner(s): {', '.join(sorted(unknown))}. "
+            f"Available: {', '.join(_SCANNER_NAMES)}"
+        )
+    return tuple(cls for cls in ALL_SCANNERS if cls.name in wanted)
+
+
+def _print_summary(report: ScanReport) -> None:
+    typer.echo(f"Scanners run: {', '.join(report.tools_run) or 'none'}")
+    if report.tools_failed:
+        typer.secho(
+            f"Scanners skipped/failed: {', '.join(report.tools_failed)}",
+            fg=typer.colors.YELLOW,
+        )
+    for sev, count in report.counts_by_severity.items():
+        if count:
+            typer.echo(f"  {sev.value.capitalize():>8}: {count}")
+    typer.echo(f"Total findings: {report.total}")
+
+
 @app.command()
 def scan(
     target: Annotated[
@@ -56,10 +88,34 @@ def scan(
             resolve_path=True,
         ),
     ] = Path("."),
+    output_dir: Annotated[
+        Path,
+        typer.Option(
+            "--output-dir",
+            "-o",
+            help="Directory to write report.md, report.sarif, and report.json into.",
+        ),
+    ] = Path("."),
+    select: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--select",
+            "-s",
+            help=f"Limit to specific scanners ({', '.join(_SCANNER_NAMES)}). Repeatable.",
+        ),
+    ] = None,
+    timeout: Annotated[
+        int,
+        typer.Option("--timeout", "-t", help="Per-scanner timeout in seconds.", min=1),
+    ] = 300,
 ) -> None:
-    """Run the configured security scanners against TARGET (stub in Phase 1)."""
-    typer.echo(f"[scan] stub — would scan {target}")
-    typer.echo("[scan] real scanners land in Phase 2.")
+    """Run the configured security scanners against TARGET and write reports."""
+    scanners = _selected_scanners(select)
+    report = run_scanners(target, scanners, timeout=timeout)
+    written = write_reports(report, output_dir)
+    _print_summary(report)
+    for fmt, path in written.items():
+        typer.echo(f"Wrote {fmt}: {path}")
 
 
 @app.command()
@@ -69,7 +125,7 @@ def report(
         typer.Option(
             "--input",
             "-i",
-            help="Directory holding scan results to render into a report.",
+            help="Directory holding a report.json produced by `scan`.",
         ),
     ] = Path("."),
     fmt: Annotated[
@@ -77,13 +133,28 @@ def report(
         typer.Option(
             "--format",
             "-f",
-            help="Report output format (markdown or sarif).",
+            help="Report output format: markdown or sarif.",
         ),
     ] = "markdown",
 ) -> None:
-    """Render aggregated findings into a report (stub in Phase 1)."""
-    typer.echo(f"[report] stub — would render {fmt} report from {input_dir}")
-    typer.echo("[report] Markdown + SARIF generators land in Phase 2.")
+    """Re-render a previously produced report.json as Markdown or SARIF (to stdout)."""
+    json_path = input_dir / JSON_NAME
+    if not json_path.exists():
+        typer.secho(
+            f"No {JSON_NAME} found in {input_dir}. Run `orchestrator scan` first.",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    scan_report = load_report(json_path)
+    normalized = fmt.strip().lower()
+    if normalized == "markdown":
+        typer.echo(render_markdown(scan_report))
+    elif normalized == "sarif":
+        typer.echo(render_sarif_json(scan_report))
+    else:
+        raise typer.BadParameter("format must be 'markdown' or 'sarif'")
 
 
 @app.command(name="policy-check")

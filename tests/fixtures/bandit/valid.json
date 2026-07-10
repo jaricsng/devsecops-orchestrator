@@ -1,0 +1,23 @@
+{
+  "errors": [],
+  "results": [
+    {
+      "filename": "./app.py",
+      "issue_confidence": "HIGH",
+      "issue_severity": "HIGH",
+      "issue_text": "subprocess call with shell=True identified, security issue.",
+      "line_number": 42,
+      "test_id": "B602",
+      "test_name": "subprocess_popen_with_shell_equals_true"
+    },
+    {
+      "filename": "./util.py",
+      "issue_confidence": "MEDIUM",
+      "issue_severity": "LOW",
+      "issue_text": "Use of assert detected.",
+      "line_number": 7,
+      "test_id": "B101",
+      "test_name": "assert_used"
+    }
+  ]
+}

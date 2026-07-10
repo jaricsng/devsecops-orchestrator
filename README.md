@@ -6,8 +6,9 @@ scaffolded by [repo-forge](https://github.com/jaricsng/repo-forge): repo-forge
 handles repo scaffolding and distribution, this tool handles the
 scanning / policy / reporting logic that runs inside the pipeline.
 
-> **Status:** Phase 1 (CLI Foundation). Subcommands are stubbed — real scanning,
-> policy, and SBOM logic land in later phases. See `CLAUDE.md` for the full build plan.
+> **Status:** Phase 2 (Security Scanning). `scan` and `report` are live; real
+> policy (`policy-check`) and SBOM logic land in later phases. See `CLAUDE.md`
+> for the full build plan.
 
 ## Installation
 
@@ -28,16 +29,43 @@ pip install devsecops-orchestrator==0.1.0
 orchestrator --help
 orchestrator --version
 
-orchestrator scan .                 # run scanners against a target (stub)
-orchestrator report --format markdown   # render aggregated findings (stub)
+# Run all available scanners against a target; writes report.md, report.sarif,
+# and report.json into the output directory (default: current dir).
+orchestrator scan . --output-dir ./reports
+
+# Run a subset of scanners (repeatable --select / -s).
+orchestrator scan . -s bandit -s pip-audit
+
+# Re-render a previous scan's report.json without re-scanning.
+orchestrator report --input ./reports --format markdown
+orchestrator report --input ./reports --format sarif
+
 orchestrator policy-check .          # evaluate policy-as-code, gate the build (stub)
 ```
 
-| Command | Purpose | Lands in |
+`scan` runs each wrapped tool as a subprocess and normalizes its output into a
+common `Finding` model. A tool that is not installed (or crashes, or emits
+unparsable output) is recorded under "scanners skipped/failed" and the scan
+continues — it never aborts the whole run. Findings are written in three formats:
+`report.md` (human-readable), `report.sarif` (SARIF 2.1.0 for GitHub code
+scanning upload), and `report.json` (canonical machine-readable form that
+`report` reloads).
+
+| Command | Purpose | Status |
 | --- | --- | --- |
-| `scan` | Run wrapped security scanners, normalize findings | Phase 2 |
-| `report` | Render Markdown + SARIF reports | Phase 2 |
+| `scan` | Run wrapped security scanners, normalize findings, write reports | ✅ live |
+| `report` | Re-render a saved report as Markdown or SARIF | ✅ live |
 | `policy-check` | Checkov + OPA policy gate (non-zero exit on violation) | Phase 3 |
+
+### Wrapped scanners
+
+| Scanner | Detects | Install |
+| --- | --- | --- |
+| `bandit` | Python source security issues (SAST) | `pip install .[scanners]` |
+| `pip-audit` | Known-vulnerable Python dependencies | `pip install .[scanners]` |
+| `semgrep` | Multi-language pattern-based SAST | `pip install .[scanners]` |
+| `gitleaks` | Hardcoded secrets | binary (see gitleaks releases) |
+| `trivy` | Filesystem vulns, misconfigs, secrets | binary (see trivy releases) |
 
 ## Development
 
@@ -58,6 +86,8 @@ pre-commit run --all-files  # run every hook
 
 - **lint** — `ruff`, `black --check`, `mypy`
 - **test** — `pytest` across Python 3.11, 3.12, and 3.13
+- **self-scan** — dogfoods the orchestrator against its own source (bandit +
+  pip-audit) and uploads the SARIF report to GitHub code scanning
 
 ## Branch protection
 

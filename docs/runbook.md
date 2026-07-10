@@ -1,0 +1,84 @@
+# Operations Runbook
+
+Operational guidance for running and extending devsecops-orchestrator.
+
+## Commands at a glance
+
+| Command | Purpose | Exit behavior |
+| --- | --- | --- |
+| `orchestrator scan <target>` | Run security scanners, write reports | Always 0 (reporting only) |
+| `orchestrator report --input <dir>` | Re-render a saved `report.json` | 0, or 2 if no report found |
+| `orchestrator policy-check <target>` | Evaluate policy-as-code, gate the build | **Non-zero on violation** |
+
+## Policy-as-code (`policy-check`)
+
+`policy-check` evaluates a set of policies across three engines and returns a
+non-zero exit code when a violation meets the failure threshold. It is the CI
+gate: wire it as a required step so violating changes cannot merge.
+
+```bash
+orchestrator policy-check .                    # gate at MEDIUM and above (default)
+orchestrator policy-check . --fail-on high     # only HIGH/CRITICAL failures block
+orchestrator policy-check . --strict           # also fail if a policy can't be evaluated
+orchestrator policy-check . -o ./reports       # also write reports/policy-report.md
+```
+
+### Exit codes
+
+- `0` — no failure at or above the `--fail-on` severity (default: `medium`).
+- `1` — at least one blocking failure. With `--strict`, an ERROR (a policy that
+  could not be evaluated, e.g. its engine binary is missing) also returns `1`.
+
+### Starter policies
+
+| Policy id | Engine | Severity | What it checks |
+| --- | --- | --- | --- |
+| `required-license` | OPA/Rego | HIGH | A `LICENSE` (or `COPYING`) file exists at the repo root. |
+| `branch-protection-config-present` | OPA/Rego | MEDIUM | Branch protection is declared as code (`.github/settings.yml` with a `branches` block, or a `.github/branch-protection.*` file). |
+| `no-root-containers` | Checkov | HIGH | Dockerfiles set a non-root `USER` (Checkov `CKV_DOCKER_3`). Passes vacuously when there are no Dockerfiles. |
+| `no-hardcoded-secrets` | gitleaks | HIGH | No secrets are detected in the tree. |
+
+> The `no-hardcoded-secrets` policy reuses the gitleaks scanner from Phase 2.
+> If the `gitleaks` binary is not installed, the policy reports **ERROR** (not
+> FAIL) and is non-blocking unless `--strict` is used.
+
+### Required engines
+
+- **OPA** — external `opa` binary. Install from https://www.openpolicyagent.org/.
+- **Checkov** — Python, installed via `pip install devsecops-orchestrator[policy]`.
+- **gitleaks** — external `gitleaks` binary (optional; policy degrades to ERROR).
+
+A missing engine never aborts the whole gate — its policies become ERROR results
+and the other engines still run.
+
+## What to do when a scan or gate fails
+
+1. **Read the report.** `scan` writes `report.md` (human-readable) and
+   `report.sarif` (uploaded to GitHub code scanning). `policy-check` prints each
+   policy verdict and can write `policy-report.md` with `-o`.
+2. **Triage by severity.** Address CRITICAL/HIGH first. Use `--fail-on` to set the
+   gate threshold appropriate to the repo's risk tolerance.
+3. **Fix or justify.** Remediate the finding, or (for policy false positives)
+   adjust the policy — see below.
+4. **Re-run locally** before pushing: `orchestrator policy-check .`.
+
+## How to add a new scanner
+
+1. Add a module under `src/orchestrator/scanners/` subclassing `Scanner`
+   (`base.py`). Implement `build_args(target)` and `parse(payload, target)`; set
+   `name`, `binary`, and `ok_exit_codes`.
+2. Register it in `ALL_SCANNERS` in `scanners/__init__.py`.
+3. Add fixtures under `tests/fixtures/<tool>/` (valid, empty, malformed) and a
+   parser test in `tests/unit/test_scanners.py`.
+4. Update the `NOTICE` file with the tool's attribution and license.
+
+## How to add or update a policy
+
+- **OPA/Rego policy:** add a `deny` rule to
+  `src/orchestrator/policy/rego/repo.rego` and register its id/metadata in
+  `OPA_POLICIES` (`opa_runner.py`). Extend the facts document in `facts.py` if the
+  rule needs new inputs.
+- **Checkov policy:** adjust the check id(s) in `checkov_runner.py`.
+- Add tests covering both the passing and failing cases (mock the engine binary;
+  see `tests/unit/test_policy_engines.py`), then document the policy in the table
+  above.

@@ -45,6 +45,11 @@ scanners = [
     "pip-audit>=2.7",
     "semgrep>=1.60",
 ]
+# Python-native policy engine. OPA is a separate binary provided by the
+# environment, not pip-installable here.
+policy = [
+    "checkov>=3.2",
+]
 test = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
@@ -60,6 +65,8 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/orchestrator"]
+# Ship the bundled Rego policies alongside the Python modules.
+artifacts = ["src/orchestrator/policy/rego/*.rego"]
 
 [tool.ruff]
 line-length = 100

@@ -1,0 +1,13 @@
+{
+  "result": [
+    {
+      "expressions": [
+        {
+          "value": [],
+          "text": "data.orchestrator.policy.deny",
+          "location": { "row": 1, "col": 1 }
+        }
+      ]
+    }
+  ]
+}

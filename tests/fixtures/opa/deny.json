@@ -1,0 +1,21 @@
+{
+  "result": [
+    {
+      "expressions": [
+        {
+          "value": [
+            {
+              "message": "Repository must contain a LICENSE file at its root.",
+              "name": "Required LICENSE file",
+              "policy_id": "required-license",
+              "remediation": "Add a LICENSE file (e.g. Apache-2.0) to the repository root.",
+              "severity": "high"
+            }
+          ],
+          "text": "data.orchestrator.policy.deny",
+          "location": { "row": 1, "col": 1 }
+        }
+      ]
+    }
+  ]
+}

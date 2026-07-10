@@ -12,7 +12,8 @@ from typing import Annotated
 import typer
 
 from orchestrator import __version__
-from orchestrator.models import ScanReport
+from orchestrator.models import ScanReport, Severity
+from orchestrator.policy import PolicyStatus, render_policy_markdown, run_policy_check
 from orchestrator.report import render_markdown, render_sarif_json, write_reports
 from orchestrator.report.writer import JSON_NAME, load_report
 from orchestrator.scanners import ALL_SCANNERS, run_scanners
@@ -157,6 +158,13 @@ def report(
         raise typer.BadParameter("format must be 'markdown' or 'sarif'")
 
 
+_STATUS_MARK = {
+    PolicyStatus.PASS: ("PASS", typer.colors.GREEN),
+    PolicyStatus.FAIL: ("FAIL", typer.colors.RED),
+    PolicyStatus.ERROR: ("ERROR", typer.colors.YELLOW),
+}
+
+
 @app.command(name="policy-check")
 def policy_check(
     target: Annotated[
@@ -169,10 +177,59 @@ def policy_check(
             resolve_path=True,
         ),
     ] = Path("."),
+    fail_on: Annotated[
+        Severity,
+        typer.Option(
+            "--fail-on",
+            help="Minimum failure severity that fails the command (build gate).",
+            case_sensitive=False,
+        ),
+    ] = Severity.MEDIUM,
+    strict: Annotated[
+        bool,
+        typer.Option(
+            "--strict/--no-strict",
+            help="Also fail the command when a policy could not be evaluated (ERROR).",
+        ),
+    ] = False,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            "-o",
+            help="If set, also write policy-report.md into this directory.",
+        ),
+    ] = None,
+    timeout: Annotated[
+        int,
+        typer.Option("--timeout", "-t", help="Per-engine timeout in seconds.", min=1),
+    ] = 180,
 ) -> None:
-    """Evaluate policy-as-code against TARGET and gate the build (stub in Phase 1)."""
-    typer.echo(f"[policy-check] stub — would evaluate policy against {target}")
-    typer.echo("[policy-check] Checkov + OPA gating lands in Phase 3.")
+    """Evaluate policy-as-code against TARGET and gate the build on violations."""
+    report = run_policy_check(target, timeout=timeout)
+
+    for r in sorted(report.results, key=lambda x: (x.status.value, -x.severity.rank, x.policy_id)):
+        label, color = _STATUS_MARK[r.status]
+        detail = f" — {r.message}" if r.message else ""
+        typer.secho(f"[{label:5}] {r.policy_id} ({r.engine}){detail}", fg=color)
+
+    typer.echo(
+        f"\nPassed: {len(report.passed)}  Failed: {len(report.failures)}  "
+        f"Errored: {len(report.errors)}"
+    )
+
+    if output_dir is not None:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        report_path = output_dir / "policy-report.md"
+        report_path.write_text(render_policy_markdown(report), encoding="utf-8")
+        typer.echo(f"Wrote policy report: {report_path}")
+
+    code = report.exit_code(fail_on, strict_errors=strict)
+    if code != 0:
+        typer.secho(
+            f"Policy gate failed (threshold: {fail_on.value}).", fg=typer.colors.RED, err=True
+        )
+    raise typer.Exit(code=code)
 
 
 if __name__ == "__main__":  # pragma: no cover

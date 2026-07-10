@@ -6,9 +6,8 @@ scaffolded by [repo-forge](https://github.com/jaricsng/repo-forge): repo-forge
 handles repo scaffolding and distribution, this tool handles the
 scanning / policy / reporting logic that runs inside the pipeline.
 
-> **Status:** Phase 2 (Security Scanning). `scan` and `report` are live; real
-> policy (`policy-check`) and SBOM logic land in later phases. See `CLAUDE.md`
-> for the full build plan.
+> **Status:** Phase 3 (Policy-as-Code). `scan`, `report`, and `policy-check` are
+> live; SBOM generation lands in Phase 5. See `CLAUDE.md` for the full build plan.
 
 ## Installation
 
@@ -40,7 +39,9 @@ orchestrator scan . -s bandit -s pip-audit
 orchestrator report --input ./reports --format markdown
 orchestrator report --input ./reports --format sarif
 
-orchestrator policy-check .          # evaluate policy-as-code, gate the build (stub)
+# Evaluate policy-as-code and gate the build (non-zero exit on violation).
+orchestrator policy-check .                 # gate at MEDIUM+ (default)
+orchestrator policy-check . --fail-on high  # only HIGH/CRITICAL block
 ```
 
 `scan` runs each wrapped tool as a subprocess and normalizes its output into a
@@ -55,7 +56,23 @@ scanning upload), and `report.json` (canonical machine-readable form that
 | --- | --- | --- |
 | `scan` | Run wrapped security scanners, normalize findings, write reports | ✅ live |
 | `report` | Re-render a saved report as Markdown or SARIF | ✅ live |
-| `policy-check` | Checkov + OPA policy gate (non-zero exit on violation) | Phase 3 |
+| `policy-check` | OPA + Checkov + gitleaks policy gate (non-zero exit on violation) | ✅ live |
+
+### Policy-as-code
+
+`policy-check` evaluates starter policies across three engines and fails the
+build on violations. See [`docs/runbook.md`](docs/runbook.md) for full details.
+
+| Policy | Engine | Severity | Checks |
+| --- | --- | --- | --- |
+| `required-license` | OPA/Rego | HIGH | LICENSE file at repo root |
+| `branch-protection-config-present` | OPA/Rego | MEDIUM | Branch protection declared as code |
+| `no-root-containers` | Checkov | HIGH | Dockerfiles set a non-root `USER` |
+| `no-hardcoded-secrets` | gitleaks | HIGH | No secrets in the tree |
+
+Requires the `opa` binary and `pip install devsecops-orchestrator[policy]`
+(Checkov). A missing engine degrades its policies to non-blocking ERROR rather
+than aborting the gate.
 
 ### Wrapped scanners
 
@@ -88,6 +105,7 @@ pre-commit run --all-files  # run every hook
 - **test** — `pytest` across Python 3.11, 3.12, and 3.13
 - **self-scan** — dogfoods the orchestrator against its own source (bandit +
   pip-audit) and uploads the SARIF report to GitHub code scanning
+- **policy-gate** — runs `policy-check` against this repo (OPA + Checkov)
 
 ## Branch protection
 

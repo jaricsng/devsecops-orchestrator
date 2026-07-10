@@ -4,9 +4,9 @@
 #
 #   jobs:
 #     security:
-#       uses: jaricsng/devsecops-orchestrator/.github/workflows/orchestrator-ci.yml@v0.1.0
+#       uses: jaricsng/devsecops-orchestrator/.github/workflows/orchestrator-ci.yml@v0.2.0
 #       with:
-#         orchestrator-version: "0.1.0"
+#         orchestrator-version: "0.2.0"
 #         fail-on: high
 #
 # It installs the orchestrator plus the external scanner/policy binaries, then
@@ -23,7 +23,7 @@ on:
       orchestrator-version:
         description: "Pinned devsecops-orchestrator version to install."
         type: string
-        default: "0.1.0"
+        default: "0.2.0"
       fail-on:
         description: "Minimum policy failure severity that fails the build."
         type: string

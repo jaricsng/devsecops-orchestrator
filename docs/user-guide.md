@@ -17,7 +17,7 @@ pip install "devsecops-orchestrator[scanners]"
 pip install "devsecops-orchestrator[policy]"
 
 # Everything a full pipeline needs, pinned (as repo-forge generates):
-pip install "devsecops-orchestrator[scanners,policy]==0.1.0"
+pip install "devsecops-orchestrator[scanners,policy]==0.2.0"
 ```
 
 ### External binaries
@@ -109,9 +109,9 @@ pipeline in this project:
 ```yaml
 jobs:
   security:
-    uses: jaricsng/devsecops-orchestrator/.github/workflows/orchestrator-ci.yml@v0.1.0
+    uses: jaricsng/devsecops-orchestrator/.github/workflows/orchestrator-ci.yml@v0.2.0
     with:
-      orchestrator-version: "0.1.0"
+      orchestrator-version: "0.2.0"
       fail-on: high
 ```
 

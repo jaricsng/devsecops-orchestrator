@@ -41,6 +41,14 @@ subject to its own license.
     https://github.com/anchore/syft
     License: Apache License 2.0
 
+  Boto3 (used by the orchestrator-cloud-aws plugin)
+    https://github.com/boto/boto3
+    License: Apache License 2.0
+
+  Moto (test-only dependency of the orchestrator-cloud-aws plugin)
+    https://github.com/getmoto/moto
+    License: Apache License 2.0
+
 Notes:
   - Semgrep's core scanning engine and default rule sets carry mixed
     licensing (LGPL/GPL). Confirm license compatibility before bundling
@@ -48,6 +56,6 @@ Notes:
     invoking Semgrep as an external subprocess (as this project does)
     does not create a derivative-work obligation, but redistributing
     rule files would need separate review.
-  - This NOTICE file should be updated whenever a new external tool is
-    added as a scanner or dependency in src/orchestrator/scanners/ or
-    src/orchestrator/policy/.
+  - This NOTICE file should be updated whenever a new external tool or
+    library dependency is added anywhere in the project, including
+    src/orchestrator/ and the plugins under plugins/.

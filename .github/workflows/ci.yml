@@ -80,12 +80,31 @@ jobs:
       - name: Scan this repository
         run: orchestrator scan . --select bandit --select pip-audit --output-dir .
 
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@v0
+
+      - name: Generate SBOM
+        run: orchestrator sbom . --output-dir .
+
+      - name: Render merged report (scan + SBOM)
+        run: orchestrator report --input . --format markdown > report-merged.md
+
       - name: Upload SARIF to code scanning
         uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
           sarif_file: report.sarif
           category: devsecops-orchestrator
+
+      - name: Upload pipeline artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devsecops-reports
+          path: |
+            report-merged.md
+            report.sarif
+            sbom.cyclonedx.json
 
   policy-gate:
     name: Policy gate (dogfood)

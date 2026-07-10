@@ -1,0 +1,116 @@
+# Reusable DevSecOps pipeline for repos scaffolded by repo-forge.
+#
+# repo-forge injects a thin caller workflow that references this one:
+#
+#   jobs:
+#     security:
+#       uses: jaricsng/devsecops-orchestrator/.github/workflows/orchestrator-ci.yml@v0.1.0
+#       with:
+#         orchestrator-version: "0.1.0"
+#         fail-on: high
+#
+# It installs the orchestrator plus the external scanner/policy binaries, then
+# runs the full scan -> policy-check -> sbom sequence and publishes artifacts.
+name: orchestrator-ci
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: "Path to scan/evaluate."
+        type: string
+        default: "."
+      orchestrator-version:
+        description: "Pinned devsecops-orchestrator version to install."
+        type: string
+        default: "0.1.0"
+      fail-on:
+        description: "Minimum policy failure severity that fails the build."
+        type: string
+        default: "high"
+      python-version:
+        description: "Python version to run the orchestrator on."
+        type: string
+        default: "3.12"
+
+permissions:
+  contents: read
+
+jobs:
+  devsecops:
+    name: Scan, policy-check, SBOM
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+
+      - name: Install orchestrator
+        env:
+          VERSION: ${{ inputs.orchestrator-version }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "devsecops-orchestrator[scanners,policy]==${VERSION}"
+
+      - name: Install OPA
+        uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.2.2
+
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@v0
+
+      - name: Install Gitleaks
+        env:
+          GITLEAKS_VERSION: "8.18.4"
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+
+      - name: Scan
+        env:
+          TARGET: ${{ inputs.target }}
+        run: orchestrator scan "$TARGET" --output-dir .
+
+      - name: Generate SBOM
+        env:
+          TARGET: ${{ inputs.target }}
+        run: orchestrator sbom "$TARGET" --output-dir .
+
+      - name: Render merged report
+        run: orchestrator report --input . --format markdown > report-merged.md
+
+      - name: Upload SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: report.sarif
+          category: devsecops-orchestrator
+
+      - name: Upload pipeline artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: devsecops-reports
+          path: |
+            report.md
+            report-merged.md
+            report.sarif
+            sbom.cyclonedx.json
+            sbom.md
+
+      - name: Policy gate
+        env:
+          TARGET: ${{ inputs.target }}
+          FAIL_ON: ${{ inputs.fail-on }}
+        run: orchestrator policy-check "$TARGET" --fail-on "$FAIL_ON"

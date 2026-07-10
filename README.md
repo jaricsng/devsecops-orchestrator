@@ -20,7 +20,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
 # Once published (repo-forge pipelines will pin a version):
-pip install devsecops-orchestrator==0.1.0
+pip install devsecops-orchestrator==0.2.0
 ```
 
 ## Usage

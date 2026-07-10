@@ -86,3 +86,26 @@ jobs:
         with:
           sarif_file: report.sarif
           category: devsecops-orchestrator
+
+  policy-gate:
+    name: Policy gate (dogfood)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install orchestrator with policy engine
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[policy]"
+
+      - name: Install OPA
+        uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+
+      - name: Run policy gate against this repository
+        run: orchestrator policy-check . --fail-on high

@@ -1,0 +1,16 @@
+{
+  "check_type": "dockerfile",
+  "results": {
+    "passed_checks": [
+      {
+        "check_id": "CKV_DOCKER_3",
+        "check_name": "Ensure that a user for the container has been created",
+        "check_result": { "result": "PASSED" },
+        "file_path": "/Dockerfile"
+      }
+    ],
+    "failed_checks": [],
+    "skipped_checks": []
+  },
+  "summary": { "passed": 1, "failed": 0, "parsing_errors": 0 }
+}

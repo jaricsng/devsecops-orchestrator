@@ -125,10 +125,4 @@ def test_report_bad_format_errors(tmp_path: Path) -> None:
     assert result.exit_code != 0
 
 
-# --- policy-check (still a stub in Phase 2) --------------------------------
-
-
-def test_policy_check_stub_runs() -> None:
-    result = runner.invoke(cli.app, ["policy-check", "."])
-    assert result.exit_code == 0
-    assert "policy-check" in result.stdout.lower()
+# policy-check is covered in test_policy_cli.py (it is a real gate as of Phase 3).
